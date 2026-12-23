@@ -120,7 +120,7 @@ async function main() {
     create: { warehouseId: whRaw.id, code: 'B-02-01', zone: 'Electronics ESD', capacity: '2000.0000' },
   });
   const binFgC1 = await prisma.bin.upsert({
-    where: { warehouseId: whFg.id, code: 'FG-C-01' },
+    where: { warehouseId_code: { warehouseId: whFg.id, code: 'FG-C-01' } },
     update: {},
     create: { warehouseId: whFg.id, code: 'FG-C-01', zone: 'Dispatch Ready', capacity: '1500.0000' },
   });
