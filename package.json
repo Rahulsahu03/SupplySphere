@@ -1,0 +1,36 @@
+{
+  "name": "supplysphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SupplySphere – Enterprise Procurement, Warehouse, Production Planning & Quality Management Platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "database",
+    "tests/integration",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:worker": "npm --workspace=apps/worker run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "build:packages": "npm --workspace=packages/shared run build && npm --workspace=packages/validation run build",
+    "build:api": "npm --workspace=apps/api run build",
+    "build:worker": "npm --workspace=apps/worker run build",
+    "build:web": "npm --workspace=apps/web run build",
+    "build": "npm run build:packages && npm run build:api && npm run build:worker && npm run build:web",
+    "typecheck": "npm --workspace=packages/shared run typecheck && npm --workspace=packages/validation run typecheck && npm --workspace=apps/api run typecheck && npm --workspace=apps/worker run typecheck && npm --workspace=apps/web run typecheck",
+    "db:generate": "npm --workspace=database run generate",
+    "db:migrate": "npm --workspace=database run migrate:dev",
+    "db:deploy": "npm --workspace=database run migrate:deploy",
+    "db:seed": "npm --workspace=database run seed",
+    "test:shared": "npm --workspace=packages/shared run test",
+    "test:api": "npm --workspace=apps/api run test",
+    "test:web": "npm --workspace=apps/web run test",
+    "test:integration": "npm --workspace=tests/integration run test",
+    "test:e2e": "npm --workspace=tests/e2e run test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,77 @@
+name: SupplySphere CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  node-quality-and-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: supplysphere
+          POSTGRES_PASSWORD: supplysphere_dev_pass
+          POSTGRES_DB: supplysphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:shared
+      - run: npm run test:web
+      - name: Run PostgreSQL Integration & Concurrency Tests
+        env:
+          DATABASE_URL: postgresql://supplysphere:supplysphere_dev_pass@localhost:5432/supplysphere?schema=public
+        run: |
+          npx prisma db push --schema=database/prisma/schema.prisma
+          psql "$DATABASE_URL" -f database/prisma/constraints.sql
+          npm run db:seed
+          npm run test:integration
+
+  python-services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r services/planning/requirements.txt -r services/analytics/requirements.txt
+      - run: pytest services/planning/tests services/analytics/tests
+
+  docker-build:
+    needs: [node-quality-and-tests, python-services]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+
+  deploy-staging:
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+    needs: [docker-build]
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - run: echo "Deploying SupplySphere containers to staging environment..."
+
+  release-production:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [docker-build]
+    runs-on: ubuntu-latest
+    environment: production-approval
+    steps:
+      - run: echo "Deploying approved SupplySphere release tag ${{ github.ref }}..."

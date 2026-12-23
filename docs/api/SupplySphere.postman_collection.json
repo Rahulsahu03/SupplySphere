@@ -1,0 +1,56 @@
+{
+  "info": {
+    "name": "SupplySphere Enterprise ERP API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login Procurement Officer",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"procurement@supplysphere.demo\",\"password\":\"SupplySphere!2026\"}"
+        }
+      }
+    },
+    {
+      "name": "Suppliers - List",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/suppliers",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+      }
+    },
+    {
+      "name": "Purchase Orders - List",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/purchase-orders",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+      }
+    },
+    {
+      "name": "Inventory - Balances",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/inventory",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+      }
+    },
+    {
+      "name": "Work Orders - List",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/work-orders",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }]
+      }
+    }
+  ]
+}

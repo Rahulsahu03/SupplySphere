@@ -1,0 +1,8 @@
+# Domain Ownership (Assessment 10 – Git Domain Governance)
+* @supplysphere/core-maintainers
+/database/ @supplysphere/data-engineering @supplysphere/inventory-owners
+/apps/api/src/services/ledgerService.ts @supplysphere/inventory-owners @supplysphere/security-reviewers
+/apps/api/src/routes/workOrders.ts @supplysphere/production-owners
+/apps/api/src/middleware/auth.ts @supplysphere/security-reviewers
+/services/ @supplysphere/python-planning-owners
+/.github/ @supplysphere/devops-owners

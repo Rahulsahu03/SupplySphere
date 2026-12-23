@@ -1,0 +1,649 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ItemType {
+  RAW_MATERIAL
+  COMPONENT
+  FINISHED_GOOD
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+enum WorkOrderStatus {
+  PLANNED
+  MATERIALS_RESERVED
+  RELEASED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum QualityStatus {
+  PENDING
+  IN_INSPECTION
+  PASSED
+  FAILED
+  ON_HOLD
+  REWORK
+  RELEASED
+}
+
+enum DispatchStatus {
+  PENDING
+  PACKED
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum LedgerMovementType {
+  RECEIPT
+  RESERVATION
+  RESERVATION_RELEASE
+  CONSUMPTION
+  PRODUCTION_OUTPUT
+  DISPATCH
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  REVERSAL
+}
+
+enum ReservationStatus {
+  ACTIVE
+  PARTIALLY_ISSUED
+  FULFILLED
+  RELEASED
+}
+
+model Role {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String           @unique @db.VarChar(64)
+  description     String           @db.VarChar(255)
+  approvalLimit   Decimal?         @db.Decimal(18, 2)
+  createdAt       DateTime         @default(now())
+  users           User[]
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(100)
+  description     String           @db.VarChar(255)
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Plant {
+  id             String          @id @default(uuid()) @db.Uuid
+  code           String          @unique @db.VarChar(32)
+  name           String          @db.VarChar(160)
+  location       String          @db.VarChar(200)
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  departments    Department[]
+  warehouses     Warehouse[]
+  userScopes     UserScope[]
+  purchaseOrders PurchaseOrder[]
+  workOrders     WorkOrder[]
+}
+
+model Department {
+  id         String      @id @default(uuid()) @db.Uuid
+  plantId    String      @db.Uuid
+  code       String      @db.VarChar(32)
+  name       String      @db.VarChar(120)
+  plant      Plant       @relation(fields: [plantId], references: [id])
+  userScopes UserScope[]
+
+  @@unique([plantId, code])
+}
+
+model Supplier {
+  id                   String          @id @default(uuid()) @db.Uuid
+  code                 String          @unique @db.VarChar(32)
+  name                 String          @db.VarChar(160)
+  category             String          @db.VarChar(80)
+  contactName          String          @db.VarChar(120)
+  contactEmail         String          @db.VarChar(160)
+  contactPhone         String          @db.VarChar(40)
+  address              String          @db.VarChar(300)
+  leadTimeDays         Int             @default(7)
+  deliveryReliability  Decimal         @default(95.00) @db.Decimal(5, 2)
+  qualityAcceptancePct Decimal         @default(98.00) @db.Decimal(5, 2)
+  isActive             Boolean         @default(true)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  users                User[]
+  purchaseOrders       PurchaseOrder[]
+
+  @@index([category, isActive])
+}
+
+model User {
+  id                String             @id @default(uuid()) @db.Uuid
+  email             String             @unique @db.VarChar(160)
+  passwordHash      String             @db.VarChar(255)
+  fullName          String             @db.VarChar(140)
+  roleId            String             @db.Uuid
+  supplierId        String?            @db.Uuid
+  isActive          Boolean            @default(true)
+  approvalLimit     Decimal?           @db.Decimal(18, 2)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  role              Role               @relation(fields: [roleId], references: [id])
+  supplier          Supplier?          @relation(fields: [supplierId], references: [id])
+  scopes            UserScope[]
+  refreshTokens     RefreshToken[]
+  createdPOs        PurchaseOrder[]    @relation("POCreatedBy")
+  approvedPOs       PurchaseOrder[]    @relation("POApprovedBy")
+  goodsReceipts     GoodsReceipt[]
+  stockLedger       StockLedger[]
+  workOrders        WorkOrder[]
+  materialIssues    MaterialIssue[]
+  inspections       QualityInspection[]
+  dispatchOrders    DispatchOrder[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+
+  @@index([roleId])
+  @@index([supplierId])
+}
+
+model UserScope {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @db.Uuid
+  plantId      String?     @db.Uuid
+  warehouseId  String?     @db.Uuid
+  departmentId String?     @db.Uuid
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plant        Plant?      @relation(fields: [plantId], references: [id])
+  warehouse    Warehouse?  @relation(fields: [warehouseId], references: [id])
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  @@index([userId])
+  @@index([plantId, warehouseId])
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique @db.VarChar(255)
+  familyId    String    @db.Uuid
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  replacedBy  String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, familyId])
+}
+
+model Warehouse {
+  id                String             @id @default(uuid()) @db.Uuid
+  plantId           String             @db.Uuid
+  code              String             @unique @db.VarChar(32)
+  name              String             @db.VarChar(160)
+  warehouseType     String             @db.VarChar(60)
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  plant             Plant              @relation(fields: [plantId], references: [id])
+  bins              Bin[]
+  userScopes        UserScope[]
+  purchaseOrders    PurchaseOrder[]
+  goodsReceipts     GoodsReceipt[]
+  inventoryBalances InventoryBalance[]
+  stockLedger       StockLedger[]
+  workOrders        WorkOrder[]
+  dispatchOrders    DispatchOrder[]
+
+  @@index([plantId])
+}
+
+model Bin {
+  id                String             @id @default(uuid()) @db.Uuid
+  warehouseId       String             @db.Uuid
+  code              String             @db.VarChar(40)
+  zone              String             @db.VarChar(60)
+  capacity          Decimal            @db.Decimal(18, 4)
+  isActive          Boolean            @default(true)
+  warehouse         Warehouse          @relation(fields: [warehouseId], references: [id])
+  inventoryBalances InventoryBalance[]
+  stockLedger       StockLedger[]
+  receiptLines      GoodsReceiptLine[]
+  dispatchLines     DispatchLine[]
+
+  @@unique([warehouseId, code])
+}
+
+model Unit {
+  id              String              @id @default(uuid()) @db.Uuid
+  code            String              @unique @db.VarChar(16)
+  name            String              @db.VarChar(64)
+  items           Item[]
+  poLines         PurchaseOrderLine[]
+  bomLines        BOMLine[]
+  fromConversions UnitConversion[]    @relation("FromUnit")
+  toConversions   UnitConversion[]    @relation("ToUnit")
+}
+
+model UnitConversion {
+  id         String  @id @default(uuid()) @db.Uuid
+  fromUnitId String  @db.Uuid
+  toUnitId   String  @db.Uuid
+  factor     Decimal @db.Decimal(18, 6)
+  fromUnit   Unit    @relation("FromUnit", fields: [fromUnitId], references: [id])
+  toUnit     Unit    @relation("ToUnit", fields: [toUnitId], references: [id])
+
+  @@unique([fromUnitId, toUnitId])
+}
+
+model Item {
+  id                  String               @id @default(uuid()) @db.Uuid
+  sku                 String               @unique @db.VarChar(48)
+  name                String               @db.VarChar(160)
+  description         String?              @db.VarChar(500)
+  itemType            ItemType
+  baseUnitId          String               @db.Uuid
+  standardCost        Decimal              @db.Decimal(18, 2)
+  reorderPoint        Decimal              @default(0) @db.Decimal(18, 4)
+  safetyStock         Decimal              @default(0) @db.Decimal(18, 4)
+  leadTimeDays        Int                  @default(5)
+  isActive            Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  baseUnit            Unit                 @relation(fields: [baseUnitId], references: [id])
+  poLines             PurchaseOrderLine[]
+  inventoryBalances   InventoryBalance[]
+  stockLedger         StockLedger[]
+  finishedBoms        BOM[]                @relation("FinishedItemBOM")
+  bomLines            BOMLine[]            @relation("ComponentItemBOM")
+  reservations        MaterialReservation[]
+  batches             ProductionBatch[]
+
+  @@index([itemType, isActive])
+}
+
+model PurchaseOrder {
+  id                   String              @id @default(uuid()) @db.Uuid
+  poNumber             String              @unique @db.VarChar(40)
+  supplierId           String              @db.Uuid
+  plantId              String              @db.Uuid
+  warehouseId          String              @db.Uuid
+  status               PurchaseOrderStatus @default(DRAFT)
+  totalAmount          Decimal             @db.Decimal(18, 2)
+  expectedDeliveryDate DateTime?
+  notes                String?             @db.VarChar(500)
+  createdById          String              @db.Uuid
+  approvedById         String?             @db.Uuid
+  approvedAt           DateTime?
+  supplierConfirmedAt  DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  supplier             Supplier            @relation(fields: [supplierId], references: [id])
+  plant                Plant               @relation(fields: [plantId], references: [id])
+  warehouse            Warehouse           @relation(fields: [warehouseId], references: [id])
+  createdBy            User                @relation("POCreatedBy", fields: [createdById], references: [id])
+  approvedBy           User?               @relation("POApprovedBy", fields: [approvedById], references: [id])
+  lines                PurchaseOrderLine[]
+  goodsReceipts        GoodsReceipt[]
+
+  @@index([supplierId, status])
+  @@index([warehouseId, status])
+}
+
+model PurchaseOrderLine {
+  id              String             @id @default(uuid()) @db.Uuid
+  purchaseOrderId String             @db.Uuid
+  itemId          String             @db.Uuid
+  unitId          String             @db.Uuid
+  orderedQty      Decimal            @db.Decimal(18, 4)
+  receivedQty     Decimal            @default(0) @db.Decimal(18, 4)
+  unitPrice       Decimal            @db.Decimal(18, 2)
+  lineTotal       Decimal            @db.Decimal(18, 2)
+  purchaseOrder   PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  item            Item               @relation(fields: [itemId], references: [id])
+  unit            Unit               @relation(fields: [unitId], references: [id])
+  receiptLines    GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+}
+
+model GoodsReceipt {
+  id              String             @id @default(uuid()) @db.Uuid
+  receiptNumber   String             @unique @db.VarChar(40)
+  purchaseOrderId String             @db.Uuid
+  warehouseId     String             @db.Uuid
+  receivedById    String             @db.Uuid
+  idempotencyKey  String             @unique @db.VarChar(128)
+  deliveryNoteRef String?            @db.VarChar(100)
+  receivedAt      DateTime           @default(now())
+  purchaseOrder   PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id])
+  warehouse       Warehouse          @relation(fields: [warehouseId], references: [id])
+  receivedBy      User               @relation(fields: [receivedById], references: [id])
+  lines           GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+}
+
+model GoodsReceiptLine {
+  id                  String            @id @default(uuid()) @db.Uuid
+  goodsReceiptId      String            @db.Uuid
+  purchaseOrderLineId String            @db.Uuid
+  binId               String            @db.Uuid
+  receivedQty         Decimal           @db.Decimal(18, 4)
+  batchNumber         String            @db.VarChar(64)
+  goodsReceipt        GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id])
+  bin                 Bin               @relation(fields: [binId], references: [id])
+}
+
+model InventoryBalance {
+  id          String    @id @default(uuid()) @db.Uuid
+  warehouseId String    @db.Uuid
+  binId       String    @db.Uuid
+  itemId      String    @db.Uuid
+  batchNumber String    @default("GENERAL") @db.VarChar(64)
+  onHandQty   Decimal   @default(0) @db.Decimal(18, 4)
+  reservedQty Decimal   @default(0) @db.Decimal(18, 4)
+  updatedAt   DateTime  @updatedAt
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  bin         Bin       @relation(fields: [binId], references: [id])
+  item        Item      @relation(fields: [itemId], references: [id])
+
+  @@unique([warehouseId, binId, itemId, batchNumber])
+  @@index([warehouseId, itemId])
+}
+
+model StockLedger {
+  id             String             @id @default(uuid()) @db.Uuid
+  warehouseId    String             @db.Uuid
+  binId          String             @db.Uuid
+  itemId         String             @db.Uuid
+  batchNumber    String             @default("GENERAL") @db.VarChar(64)
+  movementType   LedgerMovementType
+  quantityDelta  Decimal            @db.Decimal(18, 4)
+  balanceAfter   Decimal            @db.Decimal(18, 4)
+  referenceType  String             @db.VarChar(64)
+  referenceId    String             @db.VarChar(128)
+  idempotencyKey String?            @unique @db.VarChar(160)
+  notes          String?            @db.VarChar(300)
+  createdById    String             @db.Uuid
+  createdAt      DateTime           @default(now())
+  warehouse      Warehouse          @relation(fields: [warehouseId], references: [id])
+  bin            Bin                @relation(fields: [binId], references: [id])
+  item           Item               @relation(fields: [itemId], references: [id])
+  createdBy      User               @relation(fields: [createdById], references: [id])
+
+  @@index([warehouseId, itemId, createdAt])
+  @@index([batchNumber])
+  @@index([referenceType, referenceId])
+}
+
+model BOM {
+  id             String       @id @default(uuid()) @db.Uuid
+  code           String       @unique @db.VarChar(40)
+  name           String       @db.VarChar(160)
+  finishedItemId String       @db.Uuid
+  createdAt      DateTime     @default(now())
+  finishedItem   Item         @relation("FinishedItemBOM", fields: [finishedItemId], references: [id])
+  versions       BOMVersion[]
+}
+
+model BOMVersion {
+  id            String      @id @default(uuid()) @db.Uuid
+  bomId         String      @db.Uuid
+  versionLabel  String      @db.VarChar(20)
+  isActive      Boolean     @default(true)
+  effectiveFrom DateTime    @default(now())
+  totalUnitCost Decimal     @default(0) @db.Decimal(18, 2)
+  createdAt     DateTime    @default(now())
+  bom           BOM         @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  lines         BOMLine[]
+  workOrders    WorkOrder[]
+
+  @@unique([bomId, versionLabel])
+}
+
+model BOMLine {
+  id                String     @id @default(uuid()) @db.Uuid
+  bomVersionId      String     @db.Uuid
+  componentItemId   String     @db.Uuid
+  unitId            String     @db.Uuid
+  quantityPerUnit   Decimal    @db.Decimal(18, 4)
+  scrapAllowancePct Decimal    @default(0) @db.Decimal(5, 2)
+  bomVersion        BOMVersion @relation(fields: [bomVersionId], references: [id], onDelete: Cascade)
+  componentItem     Item       @relation("ComponentItemBOM", fields: [componentItemId], references: [id])
+  unit              Unit       @relation(fields: [unitId], references: [id])
+}
+
+model WorkOrder {
+  id              String                @id @default(uuid()) @db.Uuid
+  workOrderNumber String                @unique @db.VarChar(40)
+  plantId         String                @db.Uuid
+  warehouseId     String                @db.Uuid
+  bomVersionId    String                @db.Uuid
+  bomSnapshot     Json
+  plannedQty      Decimal               @db.Decimal(18, 4)
+  producedQty     Decimal               @default(0) @db.Decimal(18, 4)
+  status          WorkOrderStatus       @default(PLANNED)
+  scheduledStart  DateTime?
+  scheduledEnd    DateTime?
+  completedAt     DateTime?
+  failureReason   String?               @db.VarChar(300)
+  notes           String?               @db.VarChar(500)
+  createdById     String                @db.Uuid
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  plant           Plant                 @relation(fields: [plantId], references: [id])
+  warehouse       Warehouse             @relation(fields: [warehouseId], references: [id])
+  bomVersion      BOMVersion            @relation(fields: [bomVersionId], references: [id])
+  createdBy       User                  @relation(fields: [createdById], references: [id])
+  reservations    MaterialReservation[]
+  materialIssues  MaterialIssue[]
+  batches         ProductionBatch[]
+
+  @@index([status, warehouseId])
+}
+
+model MaterialReservation {
+  id             String            @id @default(uuid()) @db.Uuid
+  workOrderId    String            @db.Uuid
+  itemId         String            @db.Uuid
+  binId          String            @db.Uuid
+  batchNumber    String            @default("GENERAL") @db.VarChar(64)
+  reservedQty    Decimal           @db.Decimal(18, 4)
+  issuedQty      Decimal           @default(0) @db.Decimal(18, 4)
+  status         ReservationStatus @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  workOrder      WorkOrder         @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  item           Item              @relation(fields: [itemId], references: [id])
+  materialIssues MaterialIssue[]
+
+  @@index([workOrderId, status])
+  @@index([itemId, status])
+}
+
+model MaterialIssue {
+  id            String              @id @default(uuid()) @db.Uuid
+  workOrderId   String              @db.Uuid
+  reservationId String              @db.Uuid
+  issuedQty     Decimal             @db.Decimal(18, 4)
+  issuedById    String              @db.Uuid
+  issuedAt      DateTime            @default(now())
+  workOrder     WorkOrder           @relation(fields: [workOrderId], references: [id])
+  reservation   MaterialReservation @relation(fields: [reservationId], references: [id])
+  issuedBy      User                @relation(fields: [issuedById], references: [id])
+}
+
+model ProductionBatch {
+  id            String              @id @default(uuid()) @db.Uuid
+  batchNumber   String              @unique @db.VarChar(64)
+  workOrderId   String              @db.Uuid
+  itemId        String              @db.Uuid
+  quantity      Decimal             @db.Decimal(18, 4)
+  dispatchedQty Decimal             @default(0) @db.Decimal(18, 4)
+  qualityStatus QualityStatus       @default(PENDING)
+  producedAt    DateTime            @default(now())
+  workOrder     WorkOrder           @relation(fields: [workOrderId], references: [id])
+  item          Item                @relation(fields: [itemId], references: [id])
+  inspections   QualityInspection[]
+  dispatchLines DispatchLine[]
+
+  @@index([qualityStatus, itemId])
+}
+
+model QualityInspection {
+  id              String          @id @default(uuid()) @db.Uuid
+  inspectionCode  String          @unique @db.VarChar(40)
+  batchId         String          @db.Uuid
+  inspectorId     String          @db.Uuid
+  status          QualityStatus
+  rejectionReason String?         @db.VarChar(300)
+  notes           String?         @db.VarChar(500)
+  inspectedAt     DateTime        @default(now())
+  releasedAt      DateTime?
+  batch           ProductionBatch @relation(fields: [batchId], references: [id])
+  inspector       User            @relation(fields: [inspectorId], references: [id])
+  results         QualityResult[]
+
+  @@index([batchId, status])
+}
+
+model QualityResult {
+  id           String            @id @default(uuid()) @db.Uuid
+  inspectionId String            @db.Uuid
+  criterion    String            @db.VarChar(120)
+  passed       Boolean
+  measuredVal  String?           @db.VarChar(80)
+  notes        String?           @db.VarChar(240)
+  inspection   QualityInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+}
+
+model DispatchOrder {
+  id                 String         @id @default(uuid()) @db.Uuid
+  dispatchNumber     String         @unique @db.VarChar(40)
+  warehouseId        String         @db.Uuid
+  customerName       String         @db.VarChar(160)
+  destinationAddress String         @db.VarChar(300)
+  carrierName        String         @db.VarChar(80)
+  trackingNumber     String?        @db.VarChar(80)
+  status             DispatchStatus @default(PENDING)
+  idempotencyKey     String         @unique @db.VarChar(128)
+  dispatchedById     String         @db.Uuid
+  dispatchedAt       DateTime?
+  createdAt          DateTime       @default(now())
+  warehouse          Warehouse      @relation(fields: [warehouseId], references: [id])
+  dispatchedBy       User           @relation(fields: [dispatchedById], references: [id])
+  lines              DispatchLine[]
+
+  @@index([status, warehouseId])
+}
+
+model DispatchLine {
+  id              String          @id @default(uuid()) @db.Uuid
+  dispatchOrderId String          @db.Uuid
+  batchId         String          @db.Uuid
+  binId           String          @db.Uuid
+  quantity        Decimal         @db.Decimal(18, 4)
+  dispatchOrder   DispatchOrder   @relation(fields: [dispatchOrderId], references: [id], onDelete: Cascade)
+  batch           ProductionBatch @relation(fields: [batchId], references: [id])
+  bin             Bin             @relation(fields: [binId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  action     String   @db.VarChar(80)
+  entityType String   @db.VarChar(80)
+  entityId   String   @db.VarChar(128)
+  beforeData Json?
+  afterData  Json?
+  requestId  String?  @db.VarChar(64)
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  roleTarget String? @db.VarChar(64)
+  category  String   @db.VarChar(64)
+  severity  String   @db.VarChar(24)
+  title     String   @db.VarChar(160)
+  message   String   @db.VarChar(500)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@index([roleTarget, isRead])
+}
+
+model IdempotencyKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  key          String   @unique @db.VarChar(160)
+  endpoint     String   @db.VarChar(160)
+  requestHash  String   @db.VarChar(128)
+  responseCode Int
+  responseBody Json
+  createdAt    DateTime @default(now())
+}
+
+model IntegrationEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  source         String   @db.VarChar(64)
+  eventType      String   @db.VarChar(80)
+  externalRef    String   @db.VarChar(128)
+  idempotencyKey String   @unique @db.VarChar(160)
+  payload        Json
+  status         String   @db.VarChar(32)
+  attempts       Int      @default(0)
+  lastError      String?  @db.VarChar(500)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model JobExecution {
+  id          String    @id @default(uuid()) @db.Uuid
+  jobName     String    @db.VarChar(80)
+  queueName   String    @db.VarChar(80)
+  bullJobId   String?   @db.VarChar(128)
+  status      String    @db.VarChar(32)
+  attempts    Int       @default(0)
+  payload     Json?
+  result      Json?
+  errorMsg    String?   @db.VarChar(500)
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([queueName, status])
+}

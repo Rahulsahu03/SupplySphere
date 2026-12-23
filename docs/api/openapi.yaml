@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: SupplySphere Enterprise ERP API
+  version: 1.0.0
+  description: Procurement, Warehouse, Production Planning & Quality Management REST API
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development API
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT access + refresh tokens
+      security: []
+      responses:
+        '200':
+          description: Authenticated session
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token with reuse detection
+      security: []
+      responses:
+        '200':
+          description: New access and refresh token pair
+  /suppliers:
+    get:
+      summary: List paginated suppliers
+      responses:
+        '200':
+          description: Supplier list
+    post:
+      summary: Create a new supplier
+      responses:
+        '201':
+          description: Created supplier
+  /purchase-orders:
+    get:
+      summary: List purchase orders (isolated for SUPPLIER role)
+      responses:
+        '200':
+          description: Purchase orders list
+    post:
+      summary: Create draft purchase order
+      responses:
+        '201':
+          description: Draft PO created
+  /purchase-orders/{id}/approve:
+    post:
+      summary: Approve submitted PO (enforces role/user approval limits)
+      responses:
+        '200':
+          description: PO approved
+        '403':
+          description: Exceeds approval limit
+  /goods-receipts:
+    post:
+      summary: Post idempotent goods receipt and update inventory ledger
+      responses:
+        '201':
+          description: Receipt posted
+  /inventory:
+    get:
+      summary: Get bin-level inventory balances (onHand, reserved, available)
+      responses:
+        '200':
+          description: Inventory balances
+  /inventory/adjust:
+    post:
+      summary: Auditable stock adjustment (blocks negative stock)
+      responses:
+        '200':
+          description: Stock adjusted
+  /boms:
+    get:
+      summary: List Bills of Materials and versions
+      responses:
+        '200':
+          description: BOM list
+  /work-orders:
+    post:
+      summary: Create work order with BOM snapshot
+      responses:
+        '201':
+          description: Work order created
+  /work-orders/{id}/reserve:
+    post:
+      summary: Atomically reserve materials using PostgreSQL FOR UPDATE row locks
+      responses:
+        '200':
+          description: Materials reserved
+        '409':
+          description: Insufficient available stock
+  /quality/inspections:
+    post:
+      summary: Record batch quality inspection (PASSED, ON_HOLD, FAILED)
+      responses:
+        '201':
+          description: Inspection recorded
+  /dispatch:
+    post:
+      summary: Create dispatch order (blocks non-RELEASED quality batches)
+      responses:
+        '201':
+          description: Dispatch packed
+        '409':
+          description: Batch not quality-released
