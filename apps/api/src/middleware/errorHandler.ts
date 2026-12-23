@@ -34,6 +34,20 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       requestId,
     });
   }
+  if (prismaErr?.code === 'P2021') {
+    return res.status(503).json({
+      success: false,
+      error: { code: 'SCHEMA_NOT_PUSHED', message: 'Database tables are not initialized. Run prisma db push and db:seed.' },
+      requestId,
+    });
+  }
+  if (prismaErr?.code === 'P1000' || prismaErr?.code === 'P1001' || prismaErr?.code === 'P1003') {
+    return res.status(503).json({
+      success: false,
+      error: { code: 'DB_UNAVAILABLE', message: 'Database connection failed. Verify DATABASE_URL.' },
+      requestId,
+    });
+  }
 
   logger.error('Unhandled API error', {
     requestId,

@@ -51,17 +51,19 @@ export function createApp() {
   });
   app.use('/api/', limiter);
 
-  // Health & Readiness
-  app.get('/health', (_req, res) => {
+  // Health & Readiness (also exposed under /api/v1/* for reverse proxies / Vercel)
+  app.get(['/health', '/api/v1/health'], (_req, res) => {
     res.json({ status: 'ok', service: 'supplysphere-api', timestamp: new Date().toISOString() });
   });
 
-  app.get('/ready', async (_req, res) => {
+  app.get(['/ready', '/api/v1/ready'], async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      res.json({ status: 'ready', database: 'connected' });
-    } catch {
-      res.status(503).json({ status: 'not_ready', database: 'disconnected' });
+      const userCount = await prisma.user.count();
+      res.json({ status: 'ready', database: 'connected', seededUsers: userCount });
+    } catch (err) {
+      const code = (err as { code?: string })?.code || 'DB_ERROR';
+      res.status(503).json({ status: 'not_ready', database: 'disconnected', code });
     }
   });
 
