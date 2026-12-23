@@ -19,7 +19,7 @@
     "build:worker": "npm --workspace=apps/worker run build",
     "build:web": "npm --workspace=apps/web run build",
     "build": "npm run build:packages && npm run build:api && npm run build:worker && npm run build:web",
-    "typecheck": "npm --workspace=packages/shared run typecheck && npm --workspace=packages/validation run typecheck && npm --workspace=apps/api run typecheck && npm --workspace=apps/worker run typecheck && npm --workspace=apps/web run typecheck",
+    "typecheck": "npm run build:packages && npm --workspace=packages/shared run typecheck && npm --workspace=packages/validation run typecheck && npm --workspace=apps/api run typecheck && npm --workspace=apps/worker run typecheck && npm --workspace=apps/web run typecheck",
     "db:generate": "npm --workspace=database run generate",
     "db:migrate": "npm --workspace=database run migrate:dev",
     "db:deploy": "npm --workspace=database run migrate:deploy",
