@@ -4,7 +4,7 @@
     "api": {
       "root": "apps/api",
       "framework": "express",
-      "entrypoint": "src/index.ts",
+      "entrypoint": "src/app.ts",
       "buildCommand": "cd ../.. && npm run db:generate && npm run build:packages && npm run build:api",
       "bindings": [
         {
