@@ -34,6 +34,7 @@ import integrationRoutes from './routes/integrations';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
@@ -46,6 +47,7 @@ export function createApp() {
     max: 300,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
   });
   app.use('/api/', limiter);
 
