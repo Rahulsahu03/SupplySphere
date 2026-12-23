@@ -199,8 +199,10 @@ router.post('/mrp/run', requirePermission('planning:read'), async (req, res, nex
       })),
     };
 
+    const planningBase = process.env.PLANNING_SERVICE_URL || env.PLANNING_SERVICE_URL;
     try {
-      const mrpResult = await callPythonService(`${env.PLANNING_SERVICE_URL}/api/v1/mrp/calculate`, 'POST', mrpPayload);
+      const mrpUrl = new URL('/api/v1/mrp/calculate', planningBase).toString();
+      const mrpResult = await callPythonService(mrpUrl, 'POST', mrpPayload);
       return res.json({ success: true, source: 'python-planning-service', data: mrpResult, requestId: req.requestId });
     } catch {
       // Deterministic local fallback if Python service is not running in unit test env
@@ -238,8 +240,10 @@ router.get('/operations', requirePermission('analytics:read'), async (req, res, 
     if (startDate) qs.set('start_date', startDate);
     if (endDate) qs.set('end_date', endDate);
 
+    const analyticsBase = process.env.ANALYTICS_SERVICE_URL || env.ANALYTICS_SERVICE_URL;
     try {
-      const data = await callPythonService(`${env.ANALYTICS_SERVICE_URL}/api/v1/analytics/summary?${qs.toString()}`, 'GET');
+      const analyticsUrl = new URL(`/api/v1/analytics/summary?${qs.toString()}`, analyticsBase).toString();
+      const data = await callPythonService(analyticsUrl, 'GET');
       return res.json({ success: true, source: 'python-analytics-service', data, requestId: req.requestId });
     } catch {
       return res.json({
