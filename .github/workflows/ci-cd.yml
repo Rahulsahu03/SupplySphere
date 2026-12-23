@@ -39,7 +39,7 @@ jobs:
           DATABASE_URL: postgresql://supplysphere:supplysphere_dev_pass@localhost:5432/supplysphere?schema=public
         run: |
           npx prisma db push --schema=database/prisma/schema.prisma
-          psql "$DATABASE_URL" -f database/prisma/constraints.sql
+          npx prisma db execute --schema=database/prisma/schema.prisma --file=database/prisma/constraints.sql
           npm run db:seed
           npm run test:integration
 
